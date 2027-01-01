@@ -41,6 +41,8 @@ Install GNU Make and the GNU Arm Embedded toolchain, then run:
 make
 ```
 
-The output is written to `build/`.
+On Windows, see [docs/WINDOWS_BUILD.md](docs/WINDOWS_BUILD.md) and run `scripts/build-windows.ps1` from PowerShell. The output is written to `build/`.
+
+The initial GitHub Actions ARMv7 smoke-test build has completed successfully. See [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for staged goals and [docs/PLATFORM.md](docs/PLATFORM.md) for known facts and open research items.
