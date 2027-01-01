@@ -1,0 +1,35 @@
+name: ARMv7 build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install ARM cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make gcc-arm-none-eabi binutils-arm-none-eabi
+
+      - name: Show toolchain versions
+        run: |
+          arm-none-eabi-gcc --version
+          make --version
+
+      - name: Build smoke ELF
+        run: make
+
+      - name: Inspect ELF
+        run: arm-none-eabi-readelf -h -S build/xnu-gcore-smoke.elf
+
+      - name: Upload smoke ELF
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-gcore-armv7-smoke
+          path: build/xnu-gcore-smoke.elf
