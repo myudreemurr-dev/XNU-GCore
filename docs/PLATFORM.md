@@ -44,3 +44,17 @@ This is recorded as evidence only. Do not treat these values as a verified memor
 ## Safety boundary
 
 The installed TWRP recovery and its partition are out of scope and must remain untouched. No flashing, repartitioning, bootloader modification, or recovery changes are part of the current milestones.
+
+## Releve en bare metal (console XNU-GCore, 02/01/2027)
+
+Lu sur un SM-G355H (photo de l'ecran, numero de serie volontairement omis).
+
+| Valeur | Releve | Lecture |
+|---|---|---|
+| Adresse d'execution | `0x80008000` | confirme l'adresse de chargement |
+| MIDR | `0x410FC074` | Cortex-A7 r0p4 |
+| CPSR a l'entree | `0x600001D3` | mode SVC, IRQ et FIQ masquees |
+| SCTLR | `0x00C5087A` | MMU et caches eteints, controle d'alignement actif |
+| Numero de machine | `0x7DE` (2014) | passe dans r1 |
+| ATAGS | `0x82000100` | passe dans r2 ; aucun ATAG_MEM affiche |
+| Ligne de commande | `mem=768M`, `lcd_base=9d700000`, `initrd=0x85500000,...`, `hw_revision=6` | |
