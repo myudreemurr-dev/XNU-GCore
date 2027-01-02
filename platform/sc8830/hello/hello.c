@@ -2,7 +2,8 @@
  * Console de demarrage SM-G355H. Ecrit dans le framebuffer laisse par le
  * bootloader (fonctionne sur telephone, teste le 02/01/2027) et affiche ce que
  * le CPU et les ATAGS indiquent, puis fait defiler avec les boutons volume.
- * Peripherique utilise : le controleur de clavier seulement. Pas de stockage.
+ * Peripheriques utilises : clavier et compteur systeme. Pas de stockage.
+ * Compteur : timer_sc8830.c et pm_debug.h du meme noyau (1000 Hz).
  * Registres : drivers/input/keyboard/sc_keypad.c, board-kanas_w.c et
  * __regs_aon_apb.h du noyau AnDrOiiiD/android_kernel_samsung_kanas3gxx.
  */
@@ -38,6 +39,8 @@
 #define AON_EB0         REG(0x402E0000u)
 #define AON_RST0        REG(0x402E0008u)
 #define AON_RTC_EB      REG(0x402E0010u)
+#define SYSCNT_CTL      REG(0x40230008u)
+#define SYSCNT_MS       REG(0x4023000Cu)        /* millisecondes */
 
 static char text[LINES][COLS];
 static uint16_t color[LINES];
@@ -174,29 +177,68 @@ static void keypad_init(void)
     KPD_CTRL = 1u | (3u << 16) | (7u << 8);
 }
 
-/* Attend un appui. Les interruptions restent masquees : on scrute. */
-static int keypad_wait(void)
+/* Les interruptions restent masquees : on scrute, sans attendre. */
+static int keypad_poll(void)
 {
-    for (;;) {
-        uint32_t raw = KPD_INT_RAW;
-        uint32_t keys = KPD_KEYS;
-        if (!(raw & 0x0F)) {
-            if (raw & 0xF0)
-                KPD_INT_CLR = 0xFFF;
-            continue;
-        }
-        KPD_INT_CLR = 0xFFF;
-        for (int i = 0; i < 4; i++) {
-            if (!(raw & (1u << i)))
-                continue;
-            uint32_t k = keys >> (8 * i);
-            uint32_t c = k & 7, r = (k >> 4) & 7;
-            /* hw_revision 6 : le noyau Samsung inverse VOL+ et VOL-. */
-            if (c == 0 || c == 2)
-                return r == 0 ? KEY_UP : KEY_DOWN;
-            return KEY_OTHER;
-        }
+    uint32_t raw = KPD_INT_RAW;
+    uint32_t keys = KPD_KEYS;
+    if (!(raw & 0x0F)) {
+        if (raw & 0xF0)
+            KPD_INT_CLR = 0xFFF;
+        return KEY_NONE;
     }
+    KPD_INT_CLR = 0xFFF;
+    for (int i = 0; i < 4; i++) {
+        if (!(raw & (1u << i)))
+            continue;
+        uint32_t k = keys >> (8 * i);
+        uint32_t c = k & 7, r = (k >> 4) & 7;
+        /* hw_revision 6 : le noyau Samsung inverse VOL+ et VOL-. */
+        if (c == 0 || c == 2)
+            return r == 0 ? KEY_UP : KEY_DOWN;
+        return KEY_OTHER;
+    }
+    return KEY_NONE;
+}
+
+static void timer_init(void)
+{
+    AON_EB0 |= 1u << 10;        /* horloge du compteur systeme */
+    AON_RTC_EB |= 1u << 3;
+    SYSCNT_CTL = 0;             /* pas d'interruption */
+}
+
+/* Le compteur change dans un autre domaine d'horloge : lire jusqu'a stabilite. */
+static uint32_t millis(void)
+{
+    uint32_t a = SYSCNT_MS, b;
+    while ((b = SYSCNT_MS) != a)
+        a = b;
+    return a;
+}
+
+/* Division par soustraction : le Cortex-A7 est compile ici sans libc. */
+static uint32_t take(uint32_t *v, uint32_t unit)
+{
+    uint32_t n = 0;
+    while (*v >= unit) {
+        *v -= unit;
+        n++;
+    }
+    return n;
+}
+
+static void chrono(uint32_t ms)
+{
+    char t[] = "CHRONO 00:00.0";
+    take(&ms, 6000000u);        /* repart a zero apres 100 minutes */
+    uint32_t m = take(&ms, 60000u), sec = take(&ms, 1000u);
+    t[7] += take(&m, 10);
+    t[8] += m;
+    t[10] += take(&sec, 10);
+    t[11] += sec;
+    t[13] += take(&ms, 100);
+    label(2, t, GREEN);
 }
 
 void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t load)
@@ -210,7 +252,7 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
         FB[i] = BLACK;
 
     ink = YELLOW;
-    print("XNU-GCORE 0.3\n");
+    print("XNU-GCORE 0.4\n");
     print("STEVE N EST PAS CONTENT.\n\n");
     line("CHARGE A    ", load);
     line("CPU MIDR    ", midr);
@@ -226,33 +268,40 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
     ink = GREEN;
     print("\nFIN DU JOURNAL.\n");
 
-    int total = row, top = 0, count = 0;
+    int total = row, top = 0;
     label(0, "VOL+ : MONTER    VOL- : DESCENDRE", YELLOW);
     label(1, "INIT CLAVIER...", WHITE);
     for (int i = 0; i < VIEW; i++)
         draw(TOP + i, text[i], COLS, color[i]);
     __asm__ volatile ("dsb");
     keypad_init();
-    label(1, "CLAVIER PRET", WHITE);
+    label(1, "CLAVIER PRET. HORLOGE...", WHITE);
+    timer_init();
+    uint32_t start = millis(), shown = 0xFFFFFFFFu;
+    label(1, "PRET", WHITE);
     for (;;) {
-        for (int i = 0; i < VIEW; i++)
-            draw(TOP + i, text[top + i], COLS, color[top + i]);
-        __asm__ volatile ("dsb");
+        uint32_t elapsed = millis() - start;
+        if (elapsed - shown >= 100 || shown == 0xFFFFFFFFu) {
+            shown = elapsed;
+            chrono(elapsed);
+            col = 0;
+            row = LINES - 1;
+            ink = WHITE;
+            print("COMPTEUR ");
+            hex(millis());
+            draw(3, text[LINES - 1], COLS, WHITE);
+        }
 
-        int key = keypad_wait();
-        count++;
+        int key = keypad_poll();
+        if (key == KEY_NONE)
+            continue;
         if (key == KEY_UP && top > 0)
             top -= (top > 3) ? 3 : top;
         if (key == KEY_DOWN && top < total - VIEW)
             top += (total - VIEW - top > 3) ? 3 : total - VIEW - top;
         label(1, key == KEY_UP ? "TOUCHE : VOL+" : key == KEY_DOWN ? "TOUCHE : VOL-" : "TOUCHE : AUTRE", WHITE);
-        col = 0;
-        row = LINES - 1;
-        ink = GREEN;
-        print("APPUIS ");
-        hex(count);
-        print(" CODE ");
-        hex(KPD_KEYS);
-        draw(2, text[LINES - 1], COLS, GREEN);
+        for (int i = 0; i < VIEW; i++)
+            draw(TOP + i, text[top + i], COLS, color[top + i]);
+        __asm__ volatile ("dsb");
     }
 }
