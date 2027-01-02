@@ -74,3 +74,8 @@ La precision sur une longue duree n'a pas ete mesuree ici.
 
 Identite en sections de 1 Mo, caches eteints. La MMU s'active, le chronometre
 et les boutons continuent de fonctionner.
+
+### Chargeur Mach-O (confirme sur telephone, 02/01/2027)
+
+Le programme de demonstration est charge en `0xD0000000`, s'execute et revient
+(`RETOUR DU PROGRAMME : OK`).
