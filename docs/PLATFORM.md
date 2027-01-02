@@ -69,3 +69,8 @@ Controleur de clavier SC8830 en scrutation, colonne 2 : VOL+ = ligne 0
 `0x4023000C`, active par les bits 10 (`APB_EB0`) et 3 (`APB_RTC_EB`).
 Le chronometre fonctionne et les boutons repondent en meme temps.
 La precision sur une longue duree n'a pas ete mesuree ici.
+
+### MMU (confirme sur telephone, 02/01/2027)
+
+Identite en sections de 1 Mo, caches eteints. La MMU s'active, le chronometre
+et les boutons continuent de fonctionner.
