@@ -48,3 +48,21 @@ $(QEMU_ELF): $(BUILD_DIR)/boot.o platform/qemu-virt/main.c platform/qemu-virt/li
 
 qemu: $(QEMU_ELF)
 	qemu-system-arm -M virt -cpu cortex-a7 -m 128 -nographic -kernel $<
+
+# Test materiel SM-G355H (voir docs/TEST_TELEPHONE.md)
+HELLO_DIR := platform/sc8830/hello
+HELLO_ELF := $(BUILD_DIR)/hello-g355h.elf
+HELLO_BIN := $(BUILD_DIR)/hello-g355h.bin
+
+.PHONY: hello test-hello
+
+hello: $(HELLO_BIN)
+
+$(HELLO_ELF): $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/linker.ld | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -mno-unaligned-access -nostdlib -Wl,--build-id=none -Wl,-T,$(HELLO_DIR)/linker.ld $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c -lgcc -o $@
+
+$(HELLO_BIN): $(HELLO_ELF)
+	$(CROSS_COMPILE)objcopy -O binary $< $@
+
+test-hello: $(HELLO_BIN)
+	python3 tools/test_hello_qemu.py $<
