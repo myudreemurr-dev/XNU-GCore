@@ -14,7 +14,7 @@ static void putc_uart(char c)
 
 void kernel_main(void)
 {
-    for (const char *s = "MEC. XNU-GCore est vivant (dans QEMU).\r\n"; *s; s++)
+    for (const char *s = "XNU-GCore : demarrage OK (QEMU).\r\n"; *s; s++)
         putc_uart(*s);
 
     for (;;) {

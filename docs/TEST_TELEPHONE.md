@@ -1,6 +1,6 @@
 # Premier test sur SM-G355H
 
-**Experimental.** Premier test (MEC a l'ecran) reussi sur un SM-G355H le 02/01/2027. Ce test remplace la
+**Experimental.** Premier test d'affichage reussi sur un SM-G355H le 02/01/2027. Ce test remplace la
 partition `boot` : Android ne demarrera plus tant qu'elle n'est pas restauree.
 C'est une exception assumee aux regles du README ; le recovery (TWRP) n'est pas touche.
 
@@ -26,7 +26,7 @@ Si le script refuse, ne rien flasher et copier son message.
 
 | Resultat | Interpretation probable |
 |---|---|
-| "MEC. XNU-GCORE 0.2" et les infos | le code tourne et l'ecran relit 0x9d700000 |
+| "XNU-GCORE 0.2" et les infos | le code tourne et l'ecran relit 0x9d700000 |
 | Logo Samsung fige | image non lancee, ou ecran ne relisant pas cette zone |
 | Redemarrage en boucle | plantage, refus du bootloader ou watchdog |
 | Image decalee ou couleurs fausses | mauvais format ou mauvaise adresse d'ecran |

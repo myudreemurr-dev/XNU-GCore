@@ -104,7 +104,7 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
         FB[i] = BLACK;
 
     ink = YELLOW;
-    print("MEC. XNU-GCORE 0.2\n");
+    print("XNU-GCORE 0.2\n");
     print("STEVE N EST PAS CONTENT.\n\n");
     line("CHARGE A    ", load);
     line("CPU MIDR    ", midr);
