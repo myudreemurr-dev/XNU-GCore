@@ -12,8 +12,12 @@ def main(stock_path, kernel_path):
     if stock[:8] != b"ANDROID!":
         sys.exit("Ce fichier n'est pas un boot.img Android. Rien n'a ete cree.")
     ksize, kaddr, rsize, _, ssize, _, _, page, dtsize = struct.unpack_from("<9I", stock, 8)
-    if kaddr != 0x80008000:
-        sys.exit(f"Adresse noyau {kaddr:#x}, attendu 0x80008000. Rien n'a ete cree.")
+    # 0x8000 : valeur relative a une base 0, vue sur le SM-G355H. La RAM commence
+    # a 0x80000000, le bootloader doit donc choisir lui-meme l'adresse (deduction,
+    # pas verifiee). L'en-tete d'origine est conserve tel quel.
+    if kaddr not in (0x8000, 0x80008000):
+        sys.exit(f"Adresse noyau inattendue : {kaddr:#x}. Rien n'a ete cree.")
+    print(f"En-tete : noyau {kaddr:#x}, ramdisk {struct.unpack_from('<I', stock, 20)[0]:#x}, DT {dtsize} octets")
     if page not in (2048, 4096, 8192, 16384):
         sys.exit(f"Taille de page inattendue : {page}. Rien n'a ete cree.")
 
