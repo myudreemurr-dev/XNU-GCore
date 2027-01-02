@@ -66,3 +66,5 @@ $(HELLO_BIN): $(HELLO_ELF)
 
 test-hello: $(HELLO_BIN)
 	python3 tools/test_hello_qemu.py $<
+	python3 tools/test_hello_qemu.py $< 0x90
+	python3 tools/test_hello_qemu.py $< 0x80
