@@ -6,3 +6,7 @@
 *.a
 *.d
 .DS_Store
+
+# Firmware Apple : reste local, jamais sur GitHub
+*.ipsw
+research/ios-firmware/

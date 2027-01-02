@@ -37,3 +37,14 @@ inspect: $(TARGET)
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+# QEMU virt test (no phone involved)
+QEMU_ELF := $(BUILD_DIR)/xnu-gcore-qemu.elf
+
+.PHONY: qemu
+
+$(QEMU_ELF): $(BUILD_DIR)/boot.o platform/qemu-virt/main.c platform/qemu-virt/linker.ld
+	$(CC) $(CFLAGS) -std=c11 -mno-unaligned-access -nostdlib -Wl,--build-id=none -Wl,-T,platform/qemu-virt/linker.ld $(BUILD_DIR)/boot.o platform/qemu-virt/main.c -lgcc -o $@
+
+qemu: $(QEMU_ELF)
+	qemu-system-arm -M virt -cpu cortex-a7 -m 128 -nographic -kernel $<

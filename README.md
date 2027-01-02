@@ -46,3 +46,16 @@ On Windows, see [docs/WINDOWS_BUILD.md](docs/WINDOWS_BUILD.md) and run `scripts/
 The initial GitHub Actions ARMv7 smoke-test build has completed successfully. See [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for staged goals, [docs/PLATFORM.md](docs/PLATFORM.md) for known facts, and [docs/DEVICE_KERNEL_REFERENCE.md](docs/DEVICE_KERNEL_REFERENCE.md) for the SM-G355H vendor-kernel reference.
+
+## XNU
+
+Les sources d'Apple sont liées en sous-module : voir [docs/XNU.md](docs/XNU.md).
+
+## Essai dans QEMU
+
+`make qemu` affiche une ligne sur une machine ARM virtuelle (pas sur le téléphone).
+Quitter avec `Ctrl+A` puis `X`.
+
+## Firmware
+
+Les fichiers `.ipsw` restent en local (ignorés par Git) et ne doivent pas être publiés.
