@@ -9,6 +9,7 @@
  */
 #include <stdint.h>
 #include "font.h"
+#include "mmu.h"
 
 #define FB       ((volatile uint16_t *)0x9d700000u)
 #define WIDTH    480
@@ -241,6 +242,29 @@ static void chrono(uint32_t ms)
     label(2, t, GREEN);
 }
 
+/* Appele par vectors.S si une exception imprevue survient. */
+void fatal_c(uint32_t type, uint32_t lr)
+{
+    uint32_t dfsr, dfar;
+
+    __asm__ volatile ("mrc p15, 0, %0, c5, c0, 0" : "=r"(dfsr));
+    __asm__ volatile ("mrc p15, 0, %0, c6, c0, 0" : "=r"(dfar));
+    col = 0;
+    row = LINES - 4;
+    for (int i = LINES - 4; i < LINES; i++)
+        for (int j = 0; j < COLS; j++)
+            text[i][j] = 0;
+    ink = YELLOW;
+    print(type == 1 ? "PLANTAGE : INSTRUCTION\n" :
+          type == 2 ? "PLANTAGE : EXECUTION\n" : "PLANTAGE : DONNEES\n");
+    line("PC          ", lr);
+    line("DFAR        ", dfar);
+    line("DFSR        ", dfsr);
+    for (int i = 0; i < 4; i++)
+        draw(28 + i, text[LINES - 4 + i], COLS, YELLOW);
+    __asm__ volatile ("dsb");
+}
+
 void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t load)
 {
     uint32_t midr, sctlr;
@@ -252,7 +276,7 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
         FB[i] = BLACK;
 
     ink = YELLOW;
-    print("XNU-GCORE 0.4\n");
+    print("XNU-GCORE 0.5\n");
     print("STEVE N EST PAS CONTENT.\n\n");
     line("CHARGE A    ", load);
     line("CPU MIDR    ", midr);
@@ -264,7 +288,7 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
     ink = YELLOW;
     print("\nPROCHAINES ETAPES :\n");
     ink = WHITE;
-    print("1. BOUTONS\n2. HORLOGE\n3. MEMOIRE VIRTUELLE\n4. CHARGER UN NOYAU\n");
+    print("1. BOUTONS : OK\n2. HORLOGE : OK\n3. MEMOIRE VIRTUELLE\n4. CHARGER UN NOYAU\n");
     ink = GREEN;
     print("\nFIN DU JOURNAL.\n");
 
@@ -278,6 +302,13 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
     label(1, "CLAVIER PRET. HORLOGE...", WHITE);
     timer_init();
     uint32_t start = millis(), shown = 0xFFFFFFFFu;
+    label(23, "ACTIVATION DE LA MMU...", WHITE);
+    uint32_t after = mmu_enable();
+    label(23, (after & 1) ? "MMU ACTIVE" : "MMU REFUSEE", (after & 1) ? GREEN : YELLOW);
+    int ok = mmu_alias_ok();
+    label(24, ok ? "TRADUCTION D'ADRESSE : OK" : "TRADUCTION D'ADRESSE : ECHEC", ok ? GREEN : YELLOW);
+    ok = mmu_fault_ok();
+    label(25, ok ? "ACCES INTERDIT BLOQUE : OK" : "ACCES INTERDIT BLOQUE : ECHEC", ok ? GREEN : YELLOW);
     label(1, "PRET", WHITE);
     for (;;) {
         uint32_t elapsed = millis() - start;
