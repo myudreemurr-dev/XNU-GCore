@@ -1,54 +1,119 @@
 /*
- * Premier test materiel SM-G355H : dessine "MEC" dans le framebuffer laisse
- * par le bootloader. N'accede a aucun peripherique ni au stockage.
- *
- * Sources (noyau AnDrOiiiD/android_kernel_samsung_kanas3gxx, 8c09151) :
- *  - adresse de chargement : arch/arm/mach-sc/Makefile.boot (0x80008000)
- *  - ecran 480x800         : drivers/video/sprdfb/lcd/lcd_hx8369b_mipi_dtc.c
- *  - logo en RGB565        : drivers/video/sprdfb/sprdfb_dispc.c
- * lcd_base=9d700000 vient de la ligne de commande relevee sur le telephone.
- * NON VERIFIE sur materiel : que l'ecran relise encore cette zone a ce stade.
+ * Console de demarrage SM-G355H. Ecrit dans le framebuffer laisse par le
+ * bootloader (fonctionne sur telephone, teste le 02/01/2027) et affiche ce que
+ * le CPU et les ATAGS indiquent. Aucun acces aux peripheriques ni au stockage.
  */
 #include <stdint.h>
+#include "font.h"
 
 #define FB       ((volatile uint16_t *)0x9d700000u)
 #define WIDTH    480
 #define HEIGHT   800
+#define COLS     (WIDTH / 12)
+#define ROWS     (HEIGHT / 18)
 
 #define BLACK    0x0000
 #define WHITE    0xFFFF
-#define RED      0xF800
 #define GREEN    0x07E0
-#define BLUE     0x001F
+#define YELLOW   0xFFE0
 
-static void rect(int x, int y, int w, int h, uint16_t color)
+static int col, row;
+static uint16_t ink = WHITE;
+
+static void putch(char c)
 {
-    for (int j = y; j < y + h; j++)
-        for (int i = x; i < x + w; i++)
-            FB[j * WIDTH + i] = color;
+    if (c == '\n' || col >= COLS) {
+        col = 0;
+        row++;
+        if (c == '\n')
+            return;
+    }
+    if (row >= ROWS)
+        return;
+    if (c >= 'a' && c <= 'z')
+        c -= 32;
+    if (c < 32 || c > 95)
+        c = '?';
+    for (int y = 0; y < 14; y++)
+        for (int x = 0; x < 10; x++)
+            if (font[c - 32][y / 2] & (0x10 >> (x / 2)))
+                FB[(row * 18 + y + 2) * WIDTH + col * 12 + x + 1] = ink;
+    col++;
 }
 
-/* Lettres 5x7, un octet par ligne, bit 4 = colonne de gauche. */
-static const uint8_t glyphs[3][7] = {
-    { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 }, /* M */
-    { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F }, /* E */
-    { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E }, /* C */
-};
-
-void hello_main(void)
+static void print(const char *s)
 {
-    const int s = 24;                   /* taille d'un "pixel" de lettre */
+    while (*s)
+        putch(*s++);
+}
 
-    rect(0, 0, WIDTH, HEIGHT, BLACK);
-    for (int g = 0; g < 3; g++)
-        for (int row = 0; row < 7; row++)
-            for (int col = 0; col < 5; col++)
-                if (glyphs[g][row] & (0x10 >> col))
-                    rect(24 + g * 6 * s + col * s, 250 + row * s, s, s, WHITE);
+static void hex(uint32_t v)
+{
+    print("0x");
+    for (int i = 28; i >= 0; i -= 4)
+        putch("0123456789ABCDEF"[(v >> i) & 15]);
+}
 
-    /* Bandes temoins : rouge, vert, bleu de gauche a droite. */
-    rect(0, 600, 160, 80, RED);
-    rect(160, 600, 160, 80, GREEN);
-    rect(320, 600, 160, 80, BLUE);
+static void line(const char *name, uint32_t v)
+{
+    ink = GREEN;
+    print(name);
+    ink = WHITE;
+    hex(v);
+    putch('\n');
+}
+
+/* Liste ATAGS : [taille en mots][identifiant][donnees]. */
+static void atags(uint32_t addr)
+{
+    /* On ne lit que si le pointeur tombe au debut de la RAM et est aligne. */
+    if (addr < 0x80000000u || addr >= 0x90000000u || (addr & 3)) {
+        print("ATAGS : pointeur hors RAM\n");
+        return;
+    }
+    const uint32_t *t = (const uint32_t *)addr;
+    if (t[1] != 0x54410001u) {
+        print("ATAGS : absents\n");
+        return;
+    }
+    for (int n = 0; n < 32 && t[0] >= 2 && t[0] < 1024; n++, t += t[0]) {
+        if (t[1] == 0x54410002u && t[0] >= 4) {          /* ATAG_MEM */
+            line("RAM DEBUT   ", t[3]);
+            line("RAM TAILLE  ", t[2]);
+        } else if (t[1] == 0x54410009u) {                /* ATAG_CMDLINE */
+            const char *s = (const char *)(t + 2);
+            const char *end = (const char *)(t + t[0]);
+            ink = YELLOW;
+            print("\nLIGNE DE COMMANDE :\n");
+            ink = WHITE;
+            while (s < end && *s)
+                putch(*s++);
+            putch('\n');
+        }
+    }
+}
+
+void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t load)
+{
+    uint32_t midr, sctlr;
+
+    __asm__ volatile ("mrc p15, 0, %0, c0, c0, 0" : "=r"(midr));
+    __asm__ volatile ("mrc p15, 0, %0, c1, c0, 0" : "=r"(sctlr));
+
+    for (int i = 0; i < WIDTH * HEIGHT; i++)
+        FB[i] = BLACK;
+
+    ink = YELLOW;
+    print("MEC. XNU-GCORE 0.2\n");
+    print("STEVE N EST PAS CONTENT.\n\n");
+    line("CHARGE A    ", load);
+    line("CPU MIDR    ", midr);
+    line("CPSR        ", cpsr);
+    line("SCTLR       ", sctlr);
+    line("MACHINE     ", machine);
+    line("ATAGS       ", atags_addr);
+    atags(atags_addr);
+    ink = GREEN;
+    print("\nFIN. RETIRE LA BATTERIE.\n");
     __asm__ volatile ("dsb");
 }

@@ -58,7 +58,7 @@ HELLO_BIN := $(BUILD_DIR)/hello-g355h.bin
 
 hello: $(HELLO_BIN)
 
-$(HELLO_ELF): $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/linker.ld | $(BUILD_DIR)
+$(HELLO_ELF): $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/font.h $(HELLO_DIR)/linker.ld | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -mno-unaligned-access -nostdlib -Wl,--build-id=none -Wl,-T,$(HELLO_DIR)/linker.ld $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c -lgcc -o $@
 
 $(HELLO_BIN): $(HELLO_ELF)

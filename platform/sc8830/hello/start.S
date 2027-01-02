@@ -12,6 +12,10 @@ _start:
     .word   _start
     .word   __image_end
 1:
+    mov     r4, r0              /* registres laisses par le bootloader */
+    mov     r5, r1
+    mov     r6, r2
+    mrs     r7, cpsr
     cpsid   aif, #0x13          /* mode SVC, interruptions masquees */
     ldr     sp, =__stack_top
     ldr     r0, =__bss_start
@@ -21,6 +25,10 @@ _start:
     cmp     r0, r1
     strlo   r2, [r0], #4
     blo     2b
+    mov     r0, r5              /* numero de machine */
+    mov     r1, r6              /* ATAGS */
+    mov     r2, r7              /* CPSR a l'entree */
+    adr     r3, _start          /* adresse reelle d'execution */
     bl      hello_main
 3:
     wfi
