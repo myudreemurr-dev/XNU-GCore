@@ -58,3 +58,8 @@ Lu sur un SM-G355H (photo de l'ecran, numero de serie volontairement omis).
 | Numero de machine | `0x7DE` (2014) | passe dans r1 |
 | ATAGS | `0x82000100` | passe dans r2 ; aucun ATAG_MEM affiche |
 | Ligne de commande | `mem=768M`, `lcd_base=9d700000`, `initrd=0x85500000,...`, `hw_revision=6` | |
+
+### Boutons volume (confirme sur telephone, 02/01/2027)
+
+Controleur de clavier SC8830 en scrutation, colonne 2 : VOL+ = ligne 0
+(octet d'etat `0x82`), VOL- = ligne 1 (`0x92`). Le defilement fonctionne.
