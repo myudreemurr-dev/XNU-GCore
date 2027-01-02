@@ -33,6 +33,7 @@ uint32_t mmu_enable(void)
     map(0x40000000u, 0x40000000u, 1024, DEVICE);    /* peripheriques */
     map(0x80000000u, 0x80000000u, 768, NORMAL_NC);  /* RAM, framebuffer compris */
     map(ALIAS, 0x80000000u, 1, NORMAL_NC | XN);
+    map(PROGRAM_BASE, 0x81000000u, 1, NORMAL_NC);   /* programmes charges */
 
     abort_stack_init();
     __asm__ volatile ("mcr p15, 0, %0, c12, c0, 0" :: "r"(vectors));    /* VBAR */

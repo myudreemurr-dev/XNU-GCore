@@ -58,8 +58,8 @@ HELLO_BIN := $(BUILD_DIR)/hello-g355h.bin
 
 hello: $(HELLO_BIN)
 
-$(HELLO_ELF): $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/font.h $(HELLO_DIR)/mmu.c $(HELLO_DIR)/mmu.h $(HELLO_DIR)/vectors.S $(HELLO_DIR)/linker.ld | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -mno-unaligned-access -nostdlib -Wl,--build-id=none -Wl,-T,$(HELLO_DIR)/linker.ld $(HELLO_DIR)/start.S $(HELLO_DIR)/vectors.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/mmu.c -lgcc -o $@
+$(HELLO_ELF): $(HELLO_DIR)/start.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/font.h $(HELLO_DIR)/mmu.c $(HELLO_DIR)/mmu.h $(HELLO_DIR)/vectors.S $(HELLO_DIR)/macho.c $(HELLO_DIR)/macho.h $(HELLO_DIR)/payload.S $(BUILD_DIR)/demo.macho $(HELLO_DIR)/linker.ld | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -mno-unaligned-access -nostdlib -Wl,--build-id=none -Wl,-T,$(HELLO_DIR)/linker.ld $(HELLO_DIR)/start.S $(HELLO_DIR)/vectors.S $(HELLO_DIR)/hello.c $(HELLO_DIR)/mmu.c $(HELLO_DIR)/macho.c $(HELLO_DIR)/payload.S -lgcc -o $@
 
 $(HELLO_BIN): $(HELLO_ELF)
 	$(CROSS_COMPILE)objcopy -O binary $< $@
@@ -68,3 +68,8 @@ test-hello: $(HELLO_BIN)
 	python3 tools/test_hello_qemu.py $<
 	python3 tools/test_hello_qemu.py $< 0x90
 	python3 tools/test_hello_qemu.py $< 0x80
+
+$(BUILD_DIR)/demo.macho: $(HELLO_DIR)/demo/demo.c $(HELLO_DIR)/demo/demo.ld tools/make_macho.py | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -mno-unaligned-access -nostdlib -Wl,--build-id=none -Wl,-T,$(HELLO_DIR)/demo/demo.ld $(HELLO_DIR)/demo/demo.c -o $(BUILD_DIR)/demo.elf
+	$(CROSS_COMPILE)objcopy -O binary $(BUILD_DIR)/demo.elf $(BUILD_DIR)/demo.bin
+	python3 tools/make_macho.py $(BUILD_DIR)/demo.bin $@

@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include "font.h"
 #include "mmu.h"
+#include "macho.h"
 
 #define FB       ((volatile uint16_t *)0x9d700000u)
 #define WIDTH    480
@@ -261,8 +262,36 @@ void fatal_c(uint32_t type, uint32_t lr)
     line("DFAR        ", dfar);
     line("DFSR        ", dfsr);
     for (int i = 0; i < 4; i++)
-        draw(28 + i, text[LINES - 4 + i], COLS, YELLOW);
+        draw(33 + i, text[LINES - 4 + i], COLS, YELLOW);
     __asm__ volatile ("dsb");
+}
+
+extern const uint8_t demo_macho[], demo_macho_end[];
+static int program_line;
+
+/* Seul "service" offert au programme charge. */
+static void program_say(const char *s)
+{
+    if (program_line < 31)
+        label(program_line++, s, WHITE);
+}
+
+static void run_demo(void)
+{
+    uint32_t entry;
+
+    label(27, "CHARGEMENT DU MACH-O...", WHITE);
+    int err = macho_load(demo_macho, (uint32_t)(demo_macho_end - demo_macho),
+                         PROGRAM_BASE, PROGRAM_SIZE, &entry);
+    if (err) {
+        label(27, "MACH-O REFUSE", YELLOW);
+        return;
+    }
+    label(27, "MACH-O CHARGE, ON SAUTE DEDANS :", GREEN);
+    program_line = 28;
+    uint32_t result = ((uint32_t (*)(void (*)(const char *)))entry)(program_say);
+    label(31, result == 0x42 ? "RETOUR DU PROGRAMME : OK" : "RETOUR DU PROGRAMME : ECHEC",
+          result == 0x42 ? GREEN : YELLOW);
 }
 
 void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t load)
@@ -276,7 +305,7 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
         FB[i] = BLACK;
 
     ink = YELLOW;
-    print("XNU-GCORE 0.5\n");
+    print("XNU-GCORE 0.6\n");
     print("STEVE N EST PAS CONTENT.\n\n");
     line("CHARGE A    ", load);
     line("CPU MIDR    ", midr);
@@ -288,7 +317,7 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
     ink = YELLOW;
     print("\nPROCHAINES ETAPES :\n");
     ink = WHITE;
-    print("1. BOUTONS : OK\n2. HORLOGE : OK\n3. MEMOIRE VIRTUELLE\n4. CHARGER UN NOYAU\n");
+    print("1. BOUTONS : OK\n2. HORLOGE : OK\n3. MEMOIRE VIRTUELLE : OK\n4. CHARGER UN NOYAU\n");
     ink = GREEN;
     print("\nFIN DU JOURNAL.\n");
 
@@ -309,6 +338,8 @@ void hello_main(uint32_t machine, uint32_t atags_addr, uint32_t cpsr, uint32_t l
     label(24, ok ? "TRADUCTION D'ADRESSE : OK" : "TRADUCTION D'ADRESSE : ECHEC", ok ? GREEN : YELLOW);
     ok = mmu_fault_ok();
     label(25, ok ? "ACCES INTERDIT BLOQUE : OK" : "ACCES INTERDIT BLOQUE : ECHEC", ok ? GREEN : YELLOW);
+    if (after & 1)
+        run_demo();
     label(1, "PRET", WHITE);
     for (;;) {
         uint32_t elapsed = millis() - start;
