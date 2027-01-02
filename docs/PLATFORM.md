@@ -63,3 +63,9 @@ Lu sur un SM-G355H (photo de l'ecran, numero de serie volontairement omis).
 
 Controleur de clavier SC8830 en scrutation, colonne 2 : VOL+ = ligne 0
 (octet d'etat `0x82`), VOL- = ligne 1 (`0x92`). Le defilement fonctionne.
+
+### Compteur systeme (confirme sur telephone, 02/01/2027)
+
+`0x4023000C`, active par les bits 10 (`APB_EB0`) et 3 (`APB_RTC_EB`).
+Le chronometre fonctionne et les boutons repondent en meme temps.
+La precision sur une longue duree n'a pas ete mesuree ici.
